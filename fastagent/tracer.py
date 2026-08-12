@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import functools
+import inspect
 import json
 import time
 from contextlib import contextmanager
@@ -49,10 +51,16 @@ class TraceSpan:
 
     @property
     def duration_ms(self) -> float:
-        """步骤耗时（毫秒）。"""
+        """步骤耗时（毫秒）。
+
+        根节点通常不直接写入起止时间；若无自身计时但已有子步骤，
+        则回退为顶层子步骤耗时之和，便于报告总耗时。
+        """
         if self._start:
             end = self._end or time.perf_counter()
             return (end - self._start) * 1000
+        if self.parent is None and self.children:
+            return sum(child.duration_ms for child in self.children)
         return 0.0
 
     @property
@@ -171,6 +179,16 @@ class AgentTracer:
         def decorator(func: Callable) -> Callable:
             span_name = name or func.__name__
 
+            if inspect.iscoroutinefunction(func):
+
+                @functools.wraps(func)
+                async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                    with self.span(span_name, metadata=metadata):
+                        return await func(*args, **kwargs)
+
+                return async_wrapper
+
+            @functools.wraps(func)
             def wrapper(*args: Any, **kwargs: Any) -> Any:
                 with self.span(span_name, metadata=metadata):
                     return func(*args, **kwargs)
