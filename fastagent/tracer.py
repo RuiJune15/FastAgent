@@ -51,10 +51,16 @@ class TraceSpan:
 
     @property
     def duration_ms(self) -> float:
-        """步骤耗时（毫秒）。"""
+        """步骤耗时（毫秒）。
+
+        根节点通常不直接写入起止时间；若无自身计时但已有子步骤，
+        则回退为顶层子步骤耗时之和，便于报告总耗时。
+        """
         if self._start:
             end = self._end or time.perf_counter()
             return (end - self._start) * 1000
+        if self.parent is None and self.children:
+            return sum(child.duration_ms for child in self.children)
         return 0.0
 
     @property
@@ -202,6 +208,8 @@ class AgentTracer:
         print(header)
         lines: List[str] = []
         for i, child in enumerate(self._root.children):
+            child._render_tree(lines, "", i == len(self._root.children) - 1)
+        if lines:
             print("\n".join(lines))
         print("─" * 50)
 
