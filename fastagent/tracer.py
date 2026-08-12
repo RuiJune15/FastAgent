@@ -190,6 +190,8 @@ class AgentTracer:
         print(header)
         lines: List[str] = []
         for i, child in enumerate(self._root.children):
+            child._render_tree(lines, "", i == len(self._root.children) - 1)
+        if lines:
             print("\n".join(lines))
         print("─" * 50)
 
