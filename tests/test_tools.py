@@ -8,6 +8,7 @@ from fastagent.tools import (
     AppendFileSkill,
     CalculatorSkill,
     ClockSkill,
+    ListDirSkill,
     ReadFileSkill,
     WriteFileSkill,
 )
@@ -94,3 +95,65 @@ def test_append_file_rejects_path_outside_root(tmp_path):
     assert not result.ok
     assert "超出允许的根目录范围" in result.error
     assert not (tmp_path.parent / "outside.txt").exists()
+
+
+@pytest.mark.asyncio
+async def test_list_dir_returns_sorted_entries(tmp_path):
+    (tmp_path / "b.txt").write_text("b", encoding="utf-8")
+    (tmp_path / "a_dir").mkdir()
+    (tmp_path / "a_dir" / "nested.txt").write_text("n", encoding="utf-8")
+    (tmp_path / "A.txt").write_text("A", encoding="utf-8")
+
+    skill = ListDirSkill(root=tmp_path)
+    result = await skill.execute(path=".")
+
+    assert result.ok
+    assert result.output == [
+        {"name": "A.txt", "type": "file"},
+        {"name": "a_dir", "type": "dir"},
+        {"name": "b.txt", "type": "file"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_list_dir_lists_subdirectory(tmp_path):
+    nested = tmp_path / "logs"
+    nested.mkdir()
+    (nested / "run.txt").write_text("ok", encoding="utf-8")
+
+    skill = ListDirSkill(root=tmp_path)
+    result = await skill.execute(path="logs")
+
+    assert result.ok
+    assert result.output == [{"name": "run.txt", "type": "file"}]
+
+
+@pytest.mark.asyncio
+async def test_list_dir_rejects_path_outside_root(tmp_path):
+    skill = ListDirSkill(root=tmp_path)
+
+    result = await skill.execute(path="../")
+
+    assert not result.ok
+    assert "超出允许的根目录范围" in result.error
+
+
+@pytest.mark.asyncio
+async def test_list_dir_rejects_file_path(tmp_path):
+    (tmp_path / "note.txt").write_text("x", encoding="utf-8")
+    skill = ListDirSkill(root=tmp_path)
+
+    result = await skill.execute(path="note.txt")
+
+    assert not result.ok
+    assert "不是目录" in result.error
+
+
+@pytest.mark.asyncio
+async def test_list_dir_rejects_missing_path(tmp_path):
+    skill = ListDirSkill(root=tmp_path)
+
+    result = await skill.execute(path="missing")
+
+    assert not result.ok
+    assert "不存在" in result.error
