@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
+import json
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
 
 from fastagent import AgentTracer
 from fastagent_trace import TraceEvent, TraceRecorder, TraceValidationError
@@ -215,7 +224,8 @@ class AgentTracerAsyncTraceDecoratorTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "boom"):
             await step()
         self.assertEqual(len(tracer.to_dict()["children"]), 1)
-=======
+
+
 class AgentTracerPrintTreeTests(unittest.TestCase):
     def test_print_tree_includes_nested_spans_and_metadata(self) -> None:
         tracer = AgentTracer()
@@ -236,6 +246,8 @@ class AgentTracerPrintTreeTests(unittest.TestCase):
         self.assertIn("└──", report)
         self.assertIn("tool", report)
         self.assertIn("finish", report)
+
+
 class AgentTracerOutputTests(unittest.TestCase):
     def test_print_tree_renders_spans_and_total_duration(self) -> None:
         tracer = AgentTracer(name="demo-agent")
